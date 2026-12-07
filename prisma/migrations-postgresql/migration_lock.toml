@@ -1,0 +1,2 @@
+# PostgreSQL migration history for the Tiger Cloud database.
+provider = "postgresql"

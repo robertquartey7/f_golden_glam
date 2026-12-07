@@ -1,0 +1,130 @@
+// Golden Glam Wig Installs — booking platform schema.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime @default(now())
+}
+
+model Service {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  name          String
+  description   String
+  priceSek      Int
+  durationLabel String // e.g. "2h 30m" — shown to clients
+  durationMin   Int // used for scheduling math
+  imageUrl      String?
+  badge         String? // e.g. "Most Requested"
+  featured      Boolean  @default(false)
+  active        Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  bookings Booking[]
+}
+
+model AddOn {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  priceSek    Int
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  bookingAddOns BookingAddOn[]
+}
+
+// A single bookable time slot on a given date. Admin generates these ahead
+// of time; a slot is consumed (isBooked = true) atomically at booking time.
+model Slot {
+  id        String   @id @default(cuid())
+  date      String // ISO date, "YYYY-MM-DD" (studio-local calendar day)
+  time      String // "HH:mm", 24h studio-local time
+  period    String // "morning" | "afternoon" | "evening" — for grouping in UI
+  isBooked  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  bookings Booking[]
+
+  @@unique([date, time])
+  @@index([date])
+}
+
+model Booking {
+  id          String   @id @default(cuid())
+  reference   String   @unique // short human-readable code, e.g. "GG-8942"
+  status      String   @default("pending_deposit") // pending_deposit | pending_approval | confirmed | cancelled | completed
+
+  serviceId   String
+  service     Service  @relation(fields: [serviceId], references: [id])
+
+  slotId      String
+  slot        Slot     @relation(fields: [slotId], references: [id])
+
+  clientName    String
+  clientPhone   String
+  clientEmail   String?
+  instagram     String?
+  notes         String?
+
+  serviceSek    Int // snapshot of service price at booking time
+  addOnsSek     Int      @default(0)
+  totalSek      Int
+  depositSek    Int
+  depositPercent Int      @default(50)
+  depositPaid   Boolean  @default(false)
+  depositPaidAt DateTime?
+  receivedDepositSek Int?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  addOns      BookingAddOn[]
+
+  @@index([slotId])
+}
+
+model BookingAddOn {
+  id        String   @id @default(cuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  addOnId   String?
+  addOn     AddOn?   @relation(fields: [addOnId], references: [id], onDelete: SetNull)
+  name      String // snapshot
+  priceSek  Int // snapshot
+}
+
+// Singleton row (id = "singleton") holding studio identity, contact info,
+// and deposit policy. Legacy payment-link columns remain unused.
+model BusinessSettings {
+  id                 String  @id @default("singleton")
+  businessName       String  @default("Golden Glam Wig Installs")
+  studioLabel        String  @default("Bergsjön Private Studio")
+  address            String  @default("Bergsjön, 415 67 Gothenburg, Sweden")
+  contactPhone       String?
+  contactEmail       String?
+  cashAppDetails     String?
+  zelleDetails       String?
+  instagramHandle    String  @default("fitnight_agyei")
+  depositPercent     Int     @default(50) // % of total charged as deposit
+  swishLink          String? // e.g. swish://payment?... or a Swish "Get Swish" link
+  swishLabel         String? // display label, e.g. "Swish to +46 70 000 00 00"
+  paypalLink         String?
+  otherPaymentLink   String?
+  otherPaymentLabel  String?
+  updatedAt          DateTime @updatedAt
+}

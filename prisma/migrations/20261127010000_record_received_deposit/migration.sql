@@ -1,0 +1,2 @@
+ALTER TABLE "Booking" ADD COLUMN "depositPercent" INTEGER NOT NULL DEFAULT 50;
+ALTER TABLE "Booking" ADD COLUMN "receivedDepositSek" INTEGER;
